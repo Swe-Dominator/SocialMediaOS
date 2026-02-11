@@ -1,0 +1,246 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  AGENT
+  VIEWER
+}
+
+enum Platform {
+  FACEBOOK
+  INSTAGRAM
+  YOUTUBE
+  TIKTOK
+  LINKEDIN
+  TWITTER
+  PINTEREST
+  THREADS
+}
+
+enum PostStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  FAILED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  UNQUALIFIED
+  CONVERTED
+  LOST
+}
+
+enum LinkType {
+  DIRECT
+  CLOAKED
+  BRIDGE
+}
+
+model User {
+  id            String          @id @default(cuid())
+  email         String          @unique
+  passwordHash  String
+  name          String
+  role          UserRole        @default(AGENT)
+  avatar        String?
+  isActive      Boolean         @default(true)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  socialAccounts SocialAccount[]
+  posts         Post[]
+  leads         Lead[]
+  deals         Deal[]
+  landingPages  LandingPage[]
+  affiliateLinks AffiliateLink[]
+  bridgePages   BridgePage[]
+}
+
+model SocialAccount {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform     Platform
+  accountName  String
+  username     String
+  profileUrl   String?
+  accessToken  String?
+  refreshToken String?
+  isConnected  Boolean  @default(true)
+  followers    Int      @default(0)
+  engagement   Float    @default(0)
+  lastSyncAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  posts        Post[]
+}
+
+model Post {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  socialAccountId String?
+  socialAccount   SocialAccount? @relation(fields: [socialAccountId], references: [id], onDelete: SetNull)
+  content         String
+  mediaUrls       String[]
+  platforms       Platform[]
+  status          PostStatus    @default(DRAFT)
+  scheduledAt     DateTime?
+  publishedAt     DateTime?
+  likes           Int           @default(0)
+  comments        Int           @default(0)
+  shares          Int           @default(0)
+  reach           Int           @default(0)
+  clicks          Int           @default(0)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+}
+
+model Lead {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email        String
+  name         String
+  phone        String?
+  company      String?
+  source       String?
+  status       LeadStatus @default(NEW)
+  score        Int        @default(0)
+  tags         String[]
+  notes        String?
+  lastActivity DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  deals        Deal[]
+
+  @@index([email])
+  @@index([status])
+}
+
+model Pipeline {
+  id        String          @id @default(cuid())
+  name      String
+  isDefault Boolean         @default(false)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  stages    PipelineStage[]
+}
+
+model PipelineStage {
+  id         String   @id @default(cuid())
+  pipelineId String
+  pipeline   Pipeline @relation(fields: [pipelineId], references: [id], onDelete: Cascade)
+  name       String
+  order      Int
+  color      String   @default("#6366f1")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  deals      Deal[]
+}
+
+model Deal {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  leadId    String
+  lead      Lead          @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  stageId   String
+  stage     PipelineStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  title     String
+  value     Float         @default(0)
+  currency  String        @default("USD")
+  closedAt  DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
+
+model LandingPage {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  slug        String   @unique
+  template    String   @default("hero-cta")
+  content     Json
+  isPublished Boolean  @default(false)
+  visits      Int      @default(0)
+  conversions Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AffiliateLink {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  originalUrl   String
+  cloakedSlug   String   @unique
+  linkType      LinkType @default(CLOAKED)
+  subId         String?
+  geoRouting    Json?
+  deviceRouting Json?
+  totalClicks   Int      @default(0)
+  conversions   Int      @default(0)
+  revenue       Float    @default(0)
+  isActive      Boolean  @default(true)
+  platform      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model BridgePage {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  slug        String   @unique
+  affiliateUrl String
+  headline    String
+  subheadline String?
+  benefits    String[]
+  testimonials Json?
+  ctaText     String   @default("Get Access Now")
+  theme       String   @default("modern")
+  visits      Int      @default(0)
+  clickThrough Int     @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ComplianceRule {
+  id          String   @id @default(cuid())
+  platform    Platform
+  ruleType    String
+  pattern     String
+  replacement String?
+  severity    String   @default("warning")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  eventType String
+  source    String
+  sourceId  String?
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@index([eventType])
+  @@index([source])
+  @@index([createdAt])
+}
